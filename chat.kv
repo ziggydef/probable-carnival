@@ -1,0 +1,73 @@
+#:import hex kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
+
+<ChatBubble@MDBoxLayout>:
+    orientation: "vertical"
+    size_hint_y: None
+    height: self.minimum_height
+    padding: dp(8)
+    md_bg_color: 0, 0, 0, 0
+
+    MDCard:
+        size_hint: None, None
+        size: min(root.width * 0.85, dp(500)), lbl.height + dp(20)
+        md_bg_color: app.bubble_user_color if root.is_user else app.bubble_ai_color
+        radius: [dp(16), dp(16), dp(4), dp(16)] if root.is_user else [dp(16), dp(16), dp(16), dp(4)]
+        elevation: 2
+        pos_hint: {"right": 1} if root.is_user else {"left": 1}
+        padding: dp(12), dp(8)
+
+        MDLabel:
+            id: lbl
+            text: root.text
+            markup: True
+            theme_text_color: "Custom"
+            text_color: 1, 1, 1, 1
+            size_hint_y: None
+            height: self.texture_size[1]
+            text_size: self.width, None
+            valign: "top"
+
+<ChatScreen>:
+    MDBoxLayout:
+        orientation: "vertical"
+
+        # ─── Верхняя панель ───
+        MDTopAppBar:
+            title: "🤖 AI Assistant"
+            elevation: 4
+            md_bg_color: app.bar_color
+            left_action_items: [["menu", lambda x: app.toggle_nav()]]
+            right_action_items: [["plus-circle-outline", lambda x: app.new_chat()], ["dots-vertical", lambda x: app.open_menu()]]
+
+        # ─── Скролл с сообщениями ───
+        ScrollView:
+            id: scroll
+            MDBoxLayout:
+                id: chat_container
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(8)
+                spacing: dp(4)
+
+        # ─── Поле ввода ───
+        MDBoxLayout:
+            size_hint_y: None
+            height: dp(64)
+            padding: dp(8)
+            spacing: dp(8)
+            md_bg_color: app.bar_color
+
+            MDTextField:
+                id: input_field
+                hint_text: "Напиши сообщение..."
+                mode: "round"
+                multiline: False
+                on_text_validate: app.send_message()
+
+            MDIconButton:
+                icon: "send"
+                theme_icon_color: "Custom"
+                icon_color: app.accent_color
+                on_release: app.send_message()
