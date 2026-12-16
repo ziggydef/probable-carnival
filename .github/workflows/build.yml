@@ -1,6 +1,7 @@
-name: Build FileForge APK
+name: Build ABYSS APK
 on:
   push:
+    branches: [ "abyss-game" ]
   workflow_dispatch:
 jobs:
   build:
@@ -17,9 +18,11 @@ jobs:
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager"; fi
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - run: mkdir -p app/src/main/assets && cp index.html app/src/main/assets/index.html
-      - run: gradle assembleDebug --stacktrace
+      - name: Package game assets
+        run: mkdir -p app/src/main/assets && cp index.html app/src/main/assets/index.html
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: FileForge-debug-apk
+          name: ABYSS-Android-APK
           path: app/build/outputs/apk/debug/*.apk
