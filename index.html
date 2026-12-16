@@ -14,7 +14,7 @@
 <script>
 (()=>{"use strict";
 const $=s=>document.querySelector(s),canvas=$("#game"),ctx=canvas.getContext("2d");
-let W=0,H=0,dpr=1,last=0,running=false,toastTimer=0,audioCtx=null,attackDrag=null;
+let W=0,H=0,dpr=1,last=0,running=false,toastTimer=0,audioCtx=null,attackDrag=null,vignette=null;
 const TILE=32,MW=42,MH=32,saveKey="abyss_save_v2";
 const regions=[["Пепельный порог","Слепой привратник","Здесь даже камень помнит страх."],["Затопленные катакомбы","Матерь глубин","Вода хранит голоса тех, кто не нашёл выхода."],["Чёрные кузни","Кузнец-пепельник","Молот давно замолчал. Но жар ещё дышит."],["Собор без звона","Архидиакон","Колокола звучат только внутри черепа."],["Корни подземья","Древний сплетённый","Под землёй растёт то, чему не нужен свет."],["Предел звёзд","Астроном пустоты","Небо здесь — трещина в камне."]];
 const weapons=[["Клинок следопыта",22],["Топор стража",34],["Посох сумерек",28],["Клинки рассвета",45]];
@@ -25,7 +25,7 @@ let map=[],seen=[],enemies=[],drops=[],effects=[],boss=null,move={x:0,y:0},aim={
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function sfx(type){if(!S.settings.sound)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==="suspended")audioCtx.resume();const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();const p={tap:[210,.07,"square",.035],slash:[145,.15,"sawtooth",.055],shot:[560,.2,"triangle",.05],hit:[90,.12,"square",.05],magic:[390,.35,"sine",.05],dash:[260,.16,"sawtooth",.04],hurt:[75,.22,"sawtooth",.06],loot:[780,.13,"sine",.04]}[type]||[200,.08,"square",.03];o.type=p[2];o.frequency.setValueAtTime(p[0],t);o.frequency.exponentialRampToValueAtTime(Math.max(35,p[0]*.4),t+p[1]);g.gain.setValueAtTime(p[3],t);g.gain.exponentialRampToValueAtTime(.001,t+p[1]);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+p[1]+.01)}catch(e){}}
 function save(){try{localStorage.setItem(saveKey,JSON.stringify(S))}catch(e){}}
-function resize(){dpr=Math.min(devicePixelRatio||1,S.settings.quality?1.5:1);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false}addEventListener("resize",resize);resize();
+function resize(){dpr=Math.min(devicePixelRatio||1,S.settings.quality?1.5:1);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;vignette=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.18,W/2,H/2,Math.max(W,H)*.78);vignette.addColorStop(0,"#0000");vignette.addColorStop(.58,"#0002");vignette.addColorStop(1,"#0009")}addEventListener("resize",resize);resize();
 function toast(t){const e=$("#toast");e.textContent=t;e.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.style.opacity=0,1500)}
 function panel(html){$("#screen").innerHTML=html;$("#overlay").style.display="flex";running=false;$("#hud").style.display="none";$("#controls").style.display="none"}
 function resume(){$("#overlay").style.display="none";$("#hud").style.display="block";$("#controls").style.display="block";running=true;last=performance.now()}
@@ -247,7 +247,7 @@ for(let y=Math.max(0,Math.floor(P.y)-5);y<=Math.min(MH-1,Math.floor(P.y)+5);y++)
 const all=enemies.concat(boss?[boss]:[]);for(const e of all){e.hit=Math.max(0,e.hit-dt);e.cd=Math.max(0,e.cd-dt);let dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy);if(d>0.65){let nx=e.x+dx/d*e.speed*dt,ny=e.y+dy/d*e.speed*dt;if(walkable(nx,e.y))e.x=nx;if(walkable(e.x,ny))e.y=ny}else if(e.cd<=0){hurt(e===boss?18+S.zone*4:8+S.zone*2);e.cd=e===boss?1.1:1.25}}
 for(const d of drops)if(Math.hypot(d.x-P.x,d.y-P.y)<.65){collect(d);d.life=0}drops=drops.filter(d=>d.life!==0);for(const a of effects){if(a.projectile){const ox=a.x,oy=a.y;a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt;const hit=enemies.concat(boss?[boss]:[]).find(e=>Math.hypot(e.x-a.x,e.y-a.y)<.55);if(hit){damageEnemy(hit,a.damage);particle(a.x,a.y,"#8bdcff",14);a.life=0}else if(!walkable(a.x,a.y))a.life=0}else{a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt}}effects=effects.filter(a=>a.life>0);cam.x+=(P.x*TILE-cam.x)*Math.min(1,dt*7);cam.y+=(P.y*TILE-cam.y)*Math.min(1,dt*7);
 $("#hp").style.width=S.hp/S.maxHp*100+"%";$("#hptext").textContent=Math.ceil(S.hp)+" / "+S.maxHp;$("#xp").style.width=S.xp/(S.level*100)*100+"%";$("#xptext").textContent=S.xp+"/"+S.level*100;$("#lvl").textContent=S.level}
-function loop(t){let dt=Math.min(.045,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}
+function loop(t){const elapsed=Math.max(0,(t-last)/1000||0);last=t;const dt=Math.min(.033,elapsed);if(running){update(dt);render()}requestAnimationFrame(loop)}
 main();requestAnimationFrame(loop);
 })();
 </script></body></html>
