@@ -36,7 +36,7 @@ function pause(){panel('<div class="eyebrow">ПЕРЕДЫШКА</div><h2>Пау�
 function inventory(){const items=S.inventory.map(x=>'<div class="slot"><b>'+x.name+'</b><small>'+x.desc+'</small></div>').join("");panel('<div class="eyebrow">СНАРЯЖЕНИЕ</div><h2>Инвентарь</h2><div class="grid"><div class="slot"><b>'+weapons[S.weapon][0]+'</b><small>Урон '+weapons[S.weapon][1]+'</small></div><div class="slot"><b>'+S.potions+' × Зелье</b><small>Восстановление здоровья</small></div><div class="slot"><b>'+S.gold+' золота</b><small>Монеты</small></div><div class="slot"><b>Уровень '+S.level+'</b><small>'+S.xp+' опыта</small></div>'+items+'</div><button class="primary" id="drink">ВЫПИТЬ ЗЕЛЬЕ</button><button class="secondary" id="back">НАЗАД</button>');$("#drink").onclick=()=>{if(S.potions&&S.hp<S.maxHp){S.potions--;S.hp=Math.min(S.maxHp,S.hp+45);save();inventory()}else toast(S.potions?"Здоровье полное":"Зелий нет")};$("#back").onclick=pause}
 function mapScreen(){const cells=map.length?map.map((row,y)=>'<div class="maprow">'+row.map((v,x)=>'<i class="mapcell '+(seen[y]?.[x]?(v?"floor":"wall"):"fog")+(Math.floor(P.x)===x&&Math.floor(P.y)===y?" player":"")+(boss&&Math.floor(boss.x)===x&&Math.floor(boss.y)===y?" boss":"")+'"></i>').join("")+'</div>').join(""):'<p>Сначала начни экспедицию.</p>';panel('<div class="eyebrow">КАРТА ПОДЗЕМЕЛЬЯ</div><h2>'+regions[S.zone][0]+'</h2><div class="mapviewport"><div class="mapgrid">'+cells+'</div></div><div class="maplegend"><span>■ Ты</span><span>■ Коридор</span><span>■ Стена</span><span>■ Хранитель</span></div><p class="help">Карта открывается по мере исследования. Тёмные клетки ещё не изучены.</p><button class="secondary" id="back">НАЗАД</button>');$("#back").onclick=pause}
 function carveRoom(cx,cy,rx,ry){for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++)if(x>1&&y>1&&x<MW-2&&y<MH-2)map[y][x]=1}
-function line(x1,y1,x2,y2){let x=x1,y=y1;while(x!==x2){if(x>1&&x<MW-2&&y>1&&y<MH-2)map[y][x]=1;x+=Math.sign(x2-x)}while(y!==y2){if(x>1&&x<MW-2&&y>1&&y<MH-2)map[y][x]=1;y+=Math.sign(y2-y)}}
+function line(x1,y1,x2,y2){let x=x1,y=y1;const carve=(cx,cy)=>{for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const tx=cx+ox,ty=cy+oy;if(tx>1&&tx<MW-2&&ty>1&&ty<MH-2)map[ty][tx]=1}};carve(x,y);while(x!==x2){x+=Math.sign(x2-x);carve(x,y)}while(y!==y2){y+=Math.sign(y2-y);carve(x,y)}}
 function newFloor(z){
  S.zone=clamp(z,0,regions.length-1);
  map=Array.from({length:MH},()=>Array(MW).fill(0));
@@ -86,11 +86,50 @@ function dodge(){if(!running||P.roll>0)return;P.roll=.38;sfx("dash");P.inv=.55;l
 function stick(el,type){const nub=el.querySelector(".nub");let id=null,moved=false;function set(e){const r=el.getBoundingClientRect();let dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;const max=r.width*.34,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max}nub.style.transform="translate("+dx+"px,"+dy+"px)";const v={x:dx/max,y:dy/max};if(type==="move")move=v;else{aim=v;aiming=Math.hypot(v.x,v.y)>.12;if(Math.hypot(dx,dy)>max*.22)moved=true}}function reset(cancelled=false){if(id===null)return;id=null;nub.style.transform="";if(type==="move")move={x:0,y:0};else{if(!cancelled&&running){if(moved)shoot(Math.atan2(aim.y,aim.x));else quickAttack()}aiming=false;moved=false}}el.addEventListener("pointerdown",e=>{if(type==="attack"&&!running)return;e.preventDefault();id=e.pointerId;moved=false;el.setPointerCapture(id);if(type==="attack")sfx("tap");set(e)});el.addEventListener("pointermove",e=>{if(id===e.pointerId)set(e)});el.addEventListener("pointerup",()=>reset(false));el.addEventListener("pointercancel",()=>reset(true))}
 stick($("#move"),"move");stick($("#attack"),"attack");
 $("#skill").onpointerdown=e=>{e.preventDefault();skill()};$("#roll").onpointerdown=e=>{e.preventDefault();dodge()};$("#pause").onclick=pause;$("#bag").onclick=inventory;addEventListener("keydown",e=>{if(e.key==="Escape"&&running)pause();if(e.key===" "&&running)shoot()});
-function tileDraw(x,y,t,visible){let px=x*TILE-cam.x+W/2,py=y*TILE-cam.y+H/2;if(px<-TILE||py<-TILE||px>W+TILE||py>H+TILE)return;const palette=[["#292d31","#33383b","#1c2023"],["#41464a","#51565a","#292e32"],["#263c3a","#31504a","#1b2a2a"],["#42352d","#594538","#2a2523"],["#34313e","#474154","#24212c"],["#343a48","#4b5668","#242b37"]][S.zone];if(t===0){const shade=(x*17+y*31+S.zone*13)%7;ctx.fillStyle=["#111519","#13171b","#15191d","#12161a","#171b1f","#14181c","#101418"][shade];ctx.fillRect(px,py,TILE,TILE);if(map[y-1]?.[x]===1){ctx.fillStyle="#080b0e";ctx.fillRect(px,py,TILE,3)}if(map[y+1]?.[x]===1){ctx.fillStyle="#20262a";ctx.fillRect(px,py+TILE-3,TILE,3)}if(map[y]?.[x-1]===1){ctx.fillStyle="#090c0f";ctx.fillRect(px,py,3,TILE)}if(map[y]?.[x+1]===1){ctx.fillStyle="#252a2d";ctx.fillRect(px+TILE-3,py,3,TILE)}return}ctx.fillStyle=palette[0];ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle=palette[1];ctx.fillRect(px+2,py+2,13,3);ctx.fillRect(px+18,py+9,9,3);ctx.fillStyle=palette[2];ctx.fillRect(px+7,py+17,3,9);if((x*13+y*7)%11===0){ctx.fillStyle="#78807855";ctx.fillRect(px+22,py+21,5,4)}if((x*5+y*3)%29===0){ctx.fillStyle="#a58a55";ctx.fillRect(px+15,py+14,3,3)}
-if((x*19+y*23)%13===0){ctx.fillStyle="#12191a";ctx.fillRect(px+4,py+23,9,2);ctx.fillRect(px+8,py+20,2,5)}
-if((x*7+y*13)%17===0){ctx.fillStyle="#68766b";ctx.fillRect(px+22,py+18,3,2);ctx.fillRect(px+20,py+20,2,2)}
-ctx.fillStyle="#ffffff12";ctx.fillRect(px+1,py+1,TILE-3,1);
-if(!visible){ctx.fillStyle="#05070bdc";ctx.fillRect(px,py,TILE,TILE)}}
+function tileDraw(x,y,t,visible){
+ const px=Math.floor(x*TILE-cam.x+W/2),py=Math.floor(y*TILE-cam.y+H/2);
+ if(px<-TILE||py<-TILE||px>W+TILE||py>H+TILE)return;
+ const palettes=[
+  {floor:"#34383a",light:"#45494a",dark:"#25292b",seam:"#292d2f"},
+  {floor:"#46504e",light:"#5b625e",dark:"#303a38",seam:"#303936"},
+  {floor:"#29413d",light:"#3c5a50",dark:"#1c302d",seam:"#203632"},
+  {floor:"#4a3b30",light:"#66513e",dark:"#302720",seam:"#342b25"},
+  {floor:"#3b3547",light:"#554b60",dark:"#292536",seam:"#302b3b"},
+  {floor:"#3c4655",light:"#566477",dark:"#28313d",seam:"#303a47"}
+ ][S.zone];
+ if(t!==1){
+  const n=(x*17+y*31+S.zone*13)%5;
+  ctx.fillStyle=["#111519","#15191d","#191d20","#12171a","#171b1f"][n];
+  ctx.fillRect(px,py,TILE,TILE);
+  const edges=[[0,-1],[0,1],[-1,0],[1,0]];
+  for(let i=0;i<edges.length;i++){
+   const [dx,dy]=edges[i];
+   if(map[y+dy]?.[x+dx]===1){
+    ctx.fillStyle=i===1||i===3?"#242a2d":"#080b0e";
+    if(dx)ctx.fillRect(dx<0?px:px+TILE-4,py,4,TILE);
+    else ctx.fillRect(px,dy<0?py:py+TILE-4,TILE,4);
+   }
+  }
+  // Broken stone face on wall blocks, not a repeated empty grid.
+  if((x*7+y*13)%9===0){ctx.fillStyle="#252a2d";ctx.fillRect(px+5,py+7,11,2);ctx.fillRect(px+7,py+9,2,5)}
+  return;
+ }
+ // Continuous, readable stone floor with fine seams instead of black square gaps.
+ ctx.fillStyle=palettes.floor;ctx.fillRect(px,py,TILE,TILE);
+ ctx.fillStyle=palettes.seam;ctx.fillRect(px,py,TILE,1);ctx.fillRect(px,py,1,TILE);
+ ctx.fillStyle=palettes.light;
+ const variant=(x*13+y*7+S.zone*5)%4;
+ if(variant===0){ctx.fillRect(px+4,py+5,11,2);ctx.fillRect(px+21,py+18,6,2)}
+ else if(variant===1){ctx.fillRect(px+18,py+5,8,2);ctx.fillRect(px+6,py+23,9,2)}
+ else if(variant===2){ctx.fillRect(px+5,py+14,5,2);ctx.fillRect(px+20,py+25,7,2)}
+ else{ctx.fillRect(px+13,py+8,8,2);ctx.fillRect(px+4,py+27,5,2)}
+ ctx.fillStyle=palettes.dark;
+ if((x*13+y*11)%7===0){ctx.fillRect(px+8,py+12,2,7);ctx.fillRect(px+8,py+17,7,2)}
+ if((x*5+y*3+S.zone)%19===0){ctx.fillStyle="#a58a55";ctx.fillRect(px+23,py+8,3,3)}
+ if((x*7+y*13)%17===0){ctx.fillStyle="#819084";ctx.fillRect(px+4,py+19,3,2);ctx.fillRect(px+7,py+21,2,2)}
+ // Fog dims unexplored ground, but never hides the room's floor pattern completely.
+ if(!visible){ctx.fillStyle="#080b0bc9";ctx.fillRect(px,py,TILE,TILE)}
+}
 function sprite(x,y,kind,flash=false){let px=Math.round(x*TILE-cam.x+W/2),py=Math.round(y*TILE-cam.y+H/2);if(px<-40||py<-40||px>W+40||py>H+40)return;ctx.fillStyle="#08090c99";ctx.fillRect(px-9,py+9,19,5);if(kind==="hero"){ctx.fillStyle="#302b28";ctx.fillRect(px-8,py-5,16,15);ctx.fillStyle="#8b6948";ctx.fillRect(px-7,py-12,14,10);ctx.fillStyle="#d8b77c";ctx.fillRect(px-5,py-17,10,7);ctx.fillStyle="#f1d8a1";ctx.fillRect(px-3,py-15,2,2);ctx.fillRect(px+2,py-15,2,2);ctx.fillStyle="#6e4733";ctx.fillRect(px-9,py-8,18,4);ctx.fillStyle="#24272a";ctx.fillRect(px-6,py+8,5,7);ctx.fillRect(px+2,py+8,5,7);ctx.fillStyle="#d8d1bd";ctx.fillRect(px+7,py-5,12,3);ctx.fillStyle="#f0d7a0";ctx.fillRect(px+17,py-7,3,7)}else{let c=kind==="boss"?"#733b42":kind==="archer"?"#475c66":"#655746";ctx.fillStyle=flash?"#fff0c8":c;ctx.fillRect(px-9,py-8,18,18);ctx.fillStyle=kind==="boss"?"#bd7770":"#a68a69";ctx.fillRect(px-7,py-14,14,10);ctx.fillStyle="#e6b66e";ctx.fillRect(px-5,py-10,3,3);ctx.fillRect(px+3,py-10,3,3);ctx.fillStyle="#29282a";ctx.fillRect(px-8,py+9,5,6);ctx.fillRect(px+3,py+9,5,6)}}
 function render(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
