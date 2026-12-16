@@ -90,47 +90,94 @@ function tileDraw(x,y,t,visible){
  const px=Math.floor(x*TILE-cam.x+W/2),py=Math.floor(y*TILE-cam.y+H/2);
  if(px<-TILE||py<-TILE||px>W+TILE||py>H+TILE)return;
  const palettes=[
-  {floor:"#34383a",light:"#45494a",dark:"#25292b",seam:"#292d2f"},
-  {floor:"#46504e",light:"#5b625e",dark:"#303a38",seam:"#303936"},
-  {floor:"#29413d",light:"#3c5a50",dark:"#1c302d",seam:"#203632"},
-  {floor:"#4a3b30",light:"#66513e",dark:"#302720",seam:"#342b25"},
-  {floor:"#3b3547",light:"#554b60",dark:"#292536",seam:"#302b3b"},
-  {floor:"#3c4655",light:"#566477",dark:"#28313d",seam:"#303a47"}
+  {floor:"#343348",light:"#56516d",dark:"#242338",seam:"#17182b",moss:"#42534b",water:"#304b55"},
+  {floor:"#34464b",light:"#53666a",dark:"#202e35",seam:"#18272e",moss:"#405f50",water:"#426a69"},
+  {floor:"#3b3836",light:"#615044",dark:"#292521",seam:"#1c1919",moss:"#4c5940",water:"#354d4a"},
+  {floor:"#403548",light:"#65506d",dark:"#292235",seam:"#1b1729",moss:"#465342",water:"#35485b"},
+  {floor:"#343d4c",light:"#58667c",dark:"#222b39",seam:"#171f2d",moss:"#3c594d",water:"#365a6a"},
+  {floor:"#3d3a4b",light:"#665d78",dark:"#282638",seam:"#191827",moss:"#46594c",water:"#394f62"}
  ][S.zone];
+ const h=(x*73856093 ^ y*19349663 ^ S.zone*83492791)>>>0;
+ const variant=h%7;
+ const fill=(color,rx,ry,rw,rh)=>{ctx.fillStyle=color;ctx.fillRect(px+rx,py+ry,rw,rh)};
  if(t!==1){
-  const n=(x*17+y*31+S.zone*13)%5;
-  ctx.fillStyle=["#111519","#15191d","#191d20","#12171a","#171b1f"][n];
-  ctx.fillRect(px,py,TILE,TILE);
-  const edges=[[0,-1],[0,1],[-1,0],[1,0]];
-  for(let i=0;i<edges.length;i++){
-   const [dx,dy]=edges[i];
-   if(map[y+dy]?.[x+dx]===1){
-    ctx.fillStyle=i===1||i===3?"#242a2d":"#080b0e";
-    if(dx)ctx.fillRect(dx<0?px:px+TILE-4,py,4,TILE);
-    else ctx.fillRect(px,dy<0?py:py+TILE-4,TILE,4);
-   }
-  }
-  // Broken stone face on wall blocks, not a repeated empty grid.
-  if((x*7+y*13)%9===0){ctx.fillStyle="#252a2d";ctx.fillRect(px+5,py+7,11,2);ctx.fillRect(px+7,py+9,2,5)}
+  fill("#090c14",0,0,TILE,TILE);
+  fill("#171a29",1,1,30,30);
+  // layered, irregular masonry blocks
+  fill("#303347",2,2,28,12);fill("#24283a",3,3,26,10);
+  fill("#3c3b50",3,3,24,2);fill("#202438",2,13,28,2);
+  fill("#292d41",2,16,13,13);fill("#35374c",3,16,11,2);
+  fill("#292d41",16,16,14,13);fill("#414057",17,16,12,2);
+  fill("#171b2c",0,29,32,3);fill("#080b13",0,0,32,2);
+  if(variant===0||variant===4){fill("#4c465d",5,6,7,2);fill("#4c465d",20,21,8,2)}
+  if(variant===1||variant===5){fill("#11182a",10,8,2,6);fill("#11182a",22,19,2,7)}
+  if(variant===2){fill("#5b5369",4,20,5,2);fill("#5b5369",19,5,8,2)}
+  if(variant===3){fill("#111827",14,3,2,8);fill("#111827",25,18,2,8)}
+  // exposed rock edges and moss at wall foot
+  if(map[y+1]?.[x]===1){fill("#4b4b60",1,27,30,3);fill("#5e5a6c",4,27,8,2)}
+  if(map[y-1]?.[x]===1){fill("#0a0d18",0,0,32,4);fill("#38374d",2,3,28,2)}
+  if((h%11)===0){fill(palettes.moss,4,24,5,3);fill("#62715a",5,23,2,2)}
+  if((h%17)===0){fill("#7a7181",11,9,2,2);fill("#161a2b",13,11,4,1)}
+  if((h%23)===0){fill("#b6a0a1",22,7,4,3);fill("#6c6478",23,6,2,2)}
   return;
  }
- // Continuous, readable stone floor with fine seams instead of black square gaps.
- ctx.fillStyle=palettes.floor;ctx.fillRect(px,py,TILE,TILE);
- ctx.fillStyle=palettes.seam;ctx.fillRect(px,py,TILE,1);ctx.fillRect(px,py,1,TILE);
- ctx.fillStyle=palettes.light;
- const variant=(x*13+y*7+S.zone*5)%4;
- if(variant===0){ctx.fillRect(px+4,py+5,11,2);ctx.fillRect(px+21,py+18,6,2)}
- else if(variant===1){ctx.fillRect(px+18,py+5,8,2);ctx.fillRect(px+6,py+23,9,2)}
- else if(variant===2){ctx.fillRect(px+5,py+14,5,2);ctx.fillRect(px+20,py+25,7,2)}
- else{ctx.fillRect(px+13,py+8,8,2);ctx.fillRect(px+4,py+27,5,2)}
- ctx.fillStyle=palettes.dark;
- if((x*13+y*11)%7===0){ctx.fillRect(px+8,py+12,2,7);ctx.fillRect(px+8,py+17,7,2)}
- if((x*5+y*3+S.zone)%19===0){ctx.fillStyle="#a58a55";ctx.fillRect(px+23,py+8,3,3)}
- if((x*7+y*13)%17===0){ctx.fillStyle="#819084";ctx.fillRect(px+4,py+19,3,2);ctx.fillRect(px+7,py+21,2,2)}
- // Fog dims unexplored ground, but never hides the room's floor pattern completely.
- if(!visible){ctx.fillStyle="#080b0bc9";ctx.fillRect(px,py,TILE,TILE)}
+ // floor slab with bevel, chipped corners and individual stone grain
+ fill(palettes.seam,0,0,32,32);fill(palettes.floor,1,1,30,30);
+ fill(palettes.light,2,2,28,2);fill(palettes.light,2,2,2,26);
+ fill(palettes.dark,2,29,28,2);fill(palettes.dark,29,3,2,26);
+ // irregular flagstones
+ if(variant===0){fill(palettes.dark,15,3,2,11);fill(palettes.light,4,15,10,2);fill(palettes.dark,18,20,11,2)}
+ else if(variant===1){fill(palettes.dark,7,3,2,9);fill(palettes.light,11,17,17,2);fill(palettes.dark,22,5,2,9)}
+ else if(variant===2){fill(palettes.light,4,7,9,2);fill(palettes.dark,14,9,2,13);fill(palettes.light,19,24,8,2)}
+ else if(variant===3){fill(palettes.dark,4,20,12,2);fill(palettes.light,18,5,2,10);fill(palettes.dark,23,15,2,10)}
+ else if(variant===4){fill(palettes.light,5,5,2,10);fill(palettes.dark,9,15,17,2);fill(palettes.light,21,22,6,2)}
+ else if(variant===5){fill(palettes.dark,4,8,2,17);fill(palettes.light,8,24,11,2);fill(palettes.dark,21,5,7,2)}
+ else{fill(palettes.light,4,13,8,2);fill(palettes.dark,14,3,2,10);fill(palettes.light,20,19,8,2)}
+ // little stone chips, cracks, moss and damp patches
+ if(h%5===0){fill(palettes.dark,5+(h%17),5+((h>>>5)%18),3,2);fill(palettes.light,6+(h%17),5+((h>>>5)%18),2,1)}
+ if(h%9===0){fill(palettes.moss,3+(h%22),4+((h>>>4)%23),4,2);fill("#71806a",4+(h%20),4+((h>>>4)%23),2,1)}
+ if(h%13===0){fill(palettes.water,17,17,9,5);fill("#587b7b",19,18,4,1);fill("#263b4b",18,21,7,1)}
+ if(h%19===0){fill("#b09a78",8,8,2,2);fill("#776b65",10,10,2,1)}
+ // subtle darkness in unexplored cells
+ if(!visible){ctx.fillStyle="#080a13c9";ctx.fillRect(px,py,TILE,TILE)}
 }
-function sprite(x,y,kind,flash=false){let px=Math.round(x*TILE-cam.x+W/2),py=Math.round(y*TILE-cam.y+H/2);if(px<-40||py<-40||px>W+40||py>H+40)return;ctx.fillStyle="#08090c99";ctx.fillRect(px-9,py+9,19,5);if(kind==="hero"){ctx.fillStyle="#302b28";ctx.fillRect(px-8,py-5,16,15);ctx.fillStyle="#8b6948";ctx.fillRect(px-7,py-12,14,10);ctx.fillStyle="#d8b77c";ctx.fillRect(px-5,py-17,10,7);ctx.fillStyle="#f1d8a1";ctx.fillRect(px-3,py-15,2,2);ctx.fillRect(px+2,py-15,2,2);ctx.fillStyle="#6e4733";ctx.fillRect(px-9,py-8,18,4);ctx.fillStyle="#24272a";ctx.fillRect(px-6,py+8,5,7);ctx.fillRect(px+2,py+8,5,7);ctx.fillStyle="#d8d1bd";ctx.fillRect(px+7,py-5,12,3);ctx.fillStyle="#f0d7a0";ctx.fillRect(px+17,py-7,3,7)}else{let c=kind==="boss"?"#733b42":kind==="archer"?"#475c66":"#655746";ctx.fillStyle=flash?"#fff0c8":c;ctx.fillRect(px-9,py-8,18,18);ctx.fillStyle=kind==="boss"?"#bd7770":"#a68a69";ctx.fillRect(px-7,py-14,14,10);ctx.fillStyle="#e6b66e";ctx.fillRect(px-5,py-10,3,3);ctx.fillRect(px+3,py-10,3,3);ctx.fillStyle="#29282a";ctx.fillRect(px-8,py+9,5,6);ctx.fillRect(px+3,py+9,5,6)}}
+function sprite(x,y,kind,flash=false){
+ const px=Math.round(x*TILE-cam.x+W/2),py=Math.round(y*TILE-cam.y+H/2);
+ if(px<-44||py<-44||px>W+44||py>H+44)return;
+ const r=(color,x1,y1,w,h)=>{ctx.fillStyle=color;ctx.fillRect(px+x1,py+y1,w,h)};
+ // grounded shadow
+ r("#080912aa",-12,11,24,5);r("#08091266",-8,15,16,2);
+ if(kind==="hero"){
+  // boots and legs
+  r("#171b29",-8,7,6,9);r("#24283a",2,7,6,9);r("#4d3940",-9,13,7,3);r("#4d3940",2,13,8,3);
+  // cloak silhouette and layered armor
+  r("#25273a",-10,-5,20,15);r("#48445d",-8,-8,16,13);r("#6d5b70",-7,-10,14,5);
+  r("#b08a69",-6,-14,12,9);r("#e2bd91",-5,-16,10,7);r("#f2d6a5",-3,-14,6,4);
+  r("#292638",-7,-18,14,4);r("#78627b",-5,-20,10,3);r("#e8c99a",-2,-19,4,2);
+  r("#171b2b",-4,-11,2,2);r("#171b2b",3,-11,2,2);
+  r("#b58a68",-12,-3,4,9);r("#8a655d",8,-3,4,8);
+  r("#d7d0bc",10,-5,11,3);r("#f3e3c3",19,-7,3,7);r("#9c9baa",13,-2,7,2);
+  r("#d5aa75",-8,1,16,2);r("#5b536e",-7,3,14,3);
+ }else if(kind==="boss"){
+  // oversized armored creature
+  r("#171522",-16,-9,32,25);r("#39283c",-14,-13,28,24);r("#6b394b",-11,-16,22,13);
+  r("#986071",-9,-19,18,9);r("#c18a82",-6,-17,12,5);r("#3b273e",-13,-7,26,13);
+  r("#e6b16e",-9,-10,5,4);r("#e6b16e",5,-10,5,4);r("#fff0bf",-8,-9,2,2);r("#fff0bf",6,-9,2,2);
+  r("#171624",-4,-1,8,4);r("#aa7c7d",-2,0,4,2);
+  r("#7d5364",-18,-2,5,15);r("#7d5364",13,-2,5,15);
+  r("#292234",-12,13,8,5);r("#292234",5,13,8,5);
+  r("#d3a36f",-15,-19,5,8);r("#d3a36f",10,-19,5,8);
+ }else{
+  const archer=kind==="archer",base=flash?"#fff0c8":(archer?"#435d6b":"#514454");
+  r("#171522",-10,8,7,8);r("#171522",3,8,7,8);r("#322b3c",-11,13,8,3);r("#322b3c",3,13,8,3);
+  r(base,-11,-7,22,17);r(archer?"#71808a":"#766074",-9,-12,18,9);
+  r("#a18b80",-7,-14,14,7);r("#d0b18b",-5,-12,10,5);
+  r("#202032",-4,-9,3,3);r("#202032",3,-9,3,3);r("#edb86e",-3,-8,2,2);r("#edb86e",4,-8,2,2);
+  r("#8c6571",-14,-5,4,11);r("#8c6571",10,-5,4,11);
+  if(archer){r("#a8a28f",13,-12,2,28);r("#d4c69e",15,-12,2,28);r("#9c7d62",12,-4,7,2)}
+  else{r("#342b42",-13,1,26,3);r("#b18a72",-2,3,4,3)}
+ }
+}
 function render(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.imageSmoothingEnabled=false;
